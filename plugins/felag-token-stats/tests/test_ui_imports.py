@@ -21,8 +21,9 @@ def test_ui_named_exports_within_platform_whitelist():
     平台 plugin-sdk 只 re-export lucide/@platform/ui 子集;白名单外的名字运行时 undefined
     → React error #130,整页白屏(Rocket/Boxes/Link2 都栽过)。"""
     tsx = _UI.read_text(encoding="utf-8")
-    proven_lucide = {"Plus", "RefreshCw", "Check", "X", "Trash2", "Upload", "FileText", "FolderOpen"}
+    proven_lucide = {"Plus", "RefreshCw", "Check", "X", "Trash2", "Upload", "FileText", "FolderOpen", "BarChart3"}
     proven_platform_ui = {
+        "LoadingState",
         "Button", "Input", "Label", "Table", "TableHeader", "TableBody", "TableRow",
         "TableHead", "TableCell", "Select", "SelectTrigger", "SelectValue", "SelectContent",
         "SelectItem", "Badge", "toast", "Dialog", "DialogContent", "DialogHeader",

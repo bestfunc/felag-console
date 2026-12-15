@@ -1,9 +1,12 @@
 name: 插件源管理
-version: 0.2.22
+version: 0.2.23
 description: Félag 数字员工 MCP 插件源注册/审核/分发治理 + 官方插件(系统自带)启停
-group: Félag
+group: Félag管理
 name_i18n:
   en: Plugin Sources
+group_i18n:
+  zh: Félag管理
+  en: Félag
 sdk:
   python: ">=3.11"
 table_prefix: plg_felagplugin_

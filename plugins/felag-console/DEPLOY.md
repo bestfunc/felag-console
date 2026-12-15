@@ -157,12 +157,12 @@ print(urllib.request.urlopen(req).read().decode())
 ### ☐ 冒烟2：菜单 + UI mount 路由
 
 ```
-publish 管理插件 → 切 /apps → sidebar 出现「Skill 管理」（ListChecks 图标）
+发布管理插件后，切到 /apps，侧栏显示「Félag管理 → 技能管理」（ListChecks 图标）。
 点击 → 期望落 /plugin/felag-console/main（非 /_ui），页面正常渲染列表
 ```
 
 验证：
-- [ ] sidebar 出现「Skill 管理」菜单项，图标为 ListChecks
+- [ ] 侧栏显示「Félag管理 → 技能管理」，图标为 ListChecks
 - [ ] 点击后路由落在 `/plugin/felag-console/main`（非 `/_ui`——这是 spec 已知的文档矛盾点，此处以实测为准）
 - [ ] 列表 / 建 / 审核 / 下架 UI 均可用
 - [ ] 若 babel 报某组件未在白名单 → 找日报团队补 plugin-sdk re-export

@@ -13,7 +13,7 @@ const SLUG = "felag-token-stats";
 const I18N = {
   zh: {
     reqFail: "请求失败",
-    title: "Token 用量统计", eyebrow: "USAGE · TOKEN 用量",
+    title: "用量统计", eyebrow: "USAGE · TOKEN 用量",
     lead: "数字员工经 felag-server 发出的每次 LLM 请求,都由网关记下模型与 token 数;这里按员工、" +
       "部门、模型、日期看消耗,也能逐条查明细。token 数取自网关账本(权威值);成本是按官方单价" +
       "现算的估值,不是账单 —— 口径见成本卡下方说明。",

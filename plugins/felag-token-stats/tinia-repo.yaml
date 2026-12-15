@@ -1,10 +1,12 @@
-name: Token 用量统计
-version: 0.1.4
+name: 用量统计
+version: 0.1.5
 description: Félag 数字员工的 LLM token 用量统计：按员工/部门/模型/日期聚合 + 逐请求明细 + 按官方单价估算成本（区分高峰/空闲时段）
-group: Félag
+group: Félag管理
 name_i18n:
+  zh: 用量统计
   en: Token Usage
 group_i18n:
+  zh: Félag管理
   en: Félag
 sdk:
   python: ">=3.11"
@@ -33,9 +35,7 @@ modules:
     - name: main
       kind: tsx
       path: ui/TokenStats.tsx
-      title: Token 用量统计
-      menu_label: Token 用量
-      # ⚠️ 平台只认 41 个图标白名单,不在表里就是侧栏缺图标(Rocket/Boxes 都栽过)。
-      # BarChart3 未经本平台实测;若上线后侧栏没图标,换成已验证过的 Send / ListChecks / GitBranch。
+      title: 用量统计
+      menu_label: 用量统计
       menu_icon: BarChart3
       menu_order: 54

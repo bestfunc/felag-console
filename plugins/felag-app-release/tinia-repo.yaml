@@ -1,9 +1,12 @@
 name: 客户端版本管理
-version: 0.2.6
+version: 0.2.7
 description: Félag 数字员工客户端(felag-client)安装包发布/回滚/删除治理，双平台(Windows/macOS)独立当前版
-group: Félag
+group: Félag管理
 name_i18n:
   en: Client Releases
+group_i18n:
+  zh: Félag管理
+  en: Félag
 sdk:
   python: ">=3.11"
 table_prefix: plg_felagapp_

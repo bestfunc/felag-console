@@ -1,10 +1,11 @@
 name: 模型与密钥
-version: 0.1.6
+version: 0.1.7
 description: Félag 数字员工可用的 LLM 模型与上游密钥治理（经 felag-server 写网关 LiteLLM，密钥不落平台库）
-group: Félag
+group: Félag管理
 name_i18n:
   en: Models & Keys
 group_i18n:
+  zh: Félag管理
   en: Félag
 sdk:
   python: ">=3.11"

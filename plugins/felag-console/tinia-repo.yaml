@@ -1,9 +1,13 @@
-name: Skill 管理
-version: 0.2.7
+name: 技能管理
+version: 0.2.8
 description: Félag 数字员工 skill 注册/审核/发布治理
-group: Félag
+group: Félag管理
 name_i18n:
+  zh: 技能管理
   en: Skill Management
+group_i18n:
+  zh: Félag管理
+  en: Félag
 sdk:
   python: ">=3.11"
 table_prefix: plg_felagskill_
@@ -43,7 +47,7 @@ modules:
     - name: main
       kind: tsx
       path: ui/SkillManager.tsx
-      title: Skill 管理
-      menu_label: Skill 管理
+      title: 技能管理
+      menu_label: 技能管理
       menu_icon: ListChecks
       menu_order: 50

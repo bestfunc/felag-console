@@ -7,16 +7,12 @@
 import pathlib
 import pytest
 
-# 两个插件包根（felag-console 与平级的 felag-console-sync）
 _CONSOLE = pathlib.Path(__file__).resolve().parents[1]
-_SYNC = _CONSOLE.parent / "felag-console-sync"
-_PKGS = [_CONSOLE, _SYNC]
-
-_RUNPYS = [p for pkg in _PKGS for p in (pkg / "nodes").glob("*/runtime/run.py")]
+_RUNPYS = list((_CONSOLE / "nodes").glob("*/runtime/run.py"))
 
 
 def test_有节点被扫到():
-    assert len(_RUNPYS) >= 11, f"只扫到 {len(_RUNPYS)} 个 run.py，预期 ≥11（9 管理 + 2 同步）"
+    assert len(_RUNPYS) >= 13, f"技能管理只扫到 {len(_RUNPYS)} 个 run.py，预期至少 13 个"
 
 
 @pytest.mark.parametrize("runpy", _RUNPYS, ids=lambda p: str(p.relative_to(p.parents[3])))
@@ -39,11 +35,10 @@ def test_不用不存在的_rt_task(runpy):
     assert "rt.task" not in src, f"{runpy} 用了 rt.task（Runtime 无此属性，会 AttributeError）→ 用 rt.identity"
 
 
-@pytest.mark.parametrize("pkg", _PKGS, ids=lambda p: p.name)
-def test_根_requirements_声明_psycopg2(pkg):
+def test_根_requirements_声明_psycopg2():
     """平台 builder 只从根/config 的 requirements.txt 装依赖，不读 nodes/*/runtime/requirements.txt。"""
-    root_req = pkg / "requirements.txt"
-    assert root_req.exists(), f"{pkg.name} 缺根 requirements.txt（平台不读 nodes/*/runtime 的）"
+    root_req = _CONSOLE / "requirements.txt"
+    assert root_req.exists(), f"{_CONSOLE.name} 缺根 requirements.txt（平台不读 nodes/*/runtime 的）"
     assert "psycopg2" in root_req.read_text(encoding="utf-8"), (
-        f"{pkg.name}/requirements.txt 未声明 psycopg2（节点连库会 ModuleNotFoundError）"
+        f"{_CONSOLE.name}/requirements.txt 未声明 psycopg2（节点连库会 ModuleNotFoundError）"
     )

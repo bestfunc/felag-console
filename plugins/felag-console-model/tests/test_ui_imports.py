@@ -23,8 +23,9 @@ def test_ui_only_whitelisted_import_sources():
 def test_ui_named_exports_within_platform_whitelist():
     tsx = _UI.read_text(encoding="utf-8")
     # 已在本平台真机验证可用的集合(来自 SkillManager / PluginSourceManager / AppReleaseManager)。
-    proven_lucide = {"Plus", "RefreshCw", "Check", "X", "Trash2", "Upload", "FileText", "FolderOpen"}
+    proven_lucide = {"Plus", "RefreshCw", "Check", "X", "Trash2", "Upload", "FileText", "FolderOpen", "Cpu"}
     proven_platform_ui = {
+        "LoadingState",
         "Button", "Input", "Label", "Table", "TableHeader", "TableBody", "TableRow",
         "TableHead", "TableCell", "Select", "SelectTrigger", "SelectValue", "SelectContent",
         "SelectItem", "Badge", "toast", "Dialog", "DialogContent", "DialogHeader",

@@ -12,7 +12,7 @@ const I18N = {
   zh: {
     reqFail: "请求失败",
     pathTooLong: (name: string) => `路径过长(>100字节)，无法打包：${name}`,
-    title: "Skill 管理", refresh: "刷新", newSkill: "新建 Skill",
+    title: "技能管理", refresh: "刷新", newSkill: "新建 Skill",
     thName: "名称", thScope: "作用域", thStatus: "状态", pending: "待审",
     pendingN: (n: number) => `${n} 待审`,
     review: "审核", detail: "详情", noSkills: "暂无 Skill",

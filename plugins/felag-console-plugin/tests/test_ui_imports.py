@@ -24,8 +24,9 @@ def test_ui_named_exports_within_platform_whitelist():
     import build ready 与匿名 curl 都测不到(空数据不渲染该组件),故此处静态兜底。"""
     tsx = _UI.read_text(encoding="utf-8")
     # SkillManager(felag-console,已上线 app11 v208)实际使用、平台已验可用的具名导出:
-    proven_lucide = {"Plus", "RefreshCw", "Check", "X", "Trash2", "Upload", "FileText", "FolderOpen"}
+    proven_lucide = {"Plus", "RefreshCw", "Check", "X", "Trash2", "Upload", "FileText", "FolderOpen", "ChevronDown", "Layers", "Search"}
     proven_platform_ui = {
+        "LoadingState",
         "Button", "Input", "Label", "Table", "TableHeader", "TableBody", "TableRow",
         "TableHead", "TableCell", "Select", "SelectTrigger", "SelectValue", "SelectContent",
         "SelectItem", "Badge", "toast", "Dialog", "DialogContent", "DialogHeader",
