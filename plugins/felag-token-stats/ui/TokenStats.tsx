@@ -1,10 +1,10 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
-import { Button, Input, Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
+import { LoadingState, Button, Input, Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Badge, toast, useCurrentLanguage } from "@platform/ui";
 // ⚠️ 只用已在本平台真机验证过的图标 —— 平台 plugin-sdk 只 re-export lucide 的一个子集,
 // 白名单外的名字运行时是 undefined,渲染直接 React error #130。
-import { RefreshCw, FileText } from "lucide-react";
+import { BarChart3, RefreshCw, FileText } from "lucide-react";
 
 const SLUG = "felag-token-stats";
 
@@ -79,21 +79,17 @@ const C = {
   line: "#D8E2F0", surface: "#FFFFFF", surface2: "#F1F6FD", blueTint: "#EAF4FF",
   ok: "#1D9E75", warn: "#B45309",
 };
-const FZH = '"Noto Sans SC","PingFang SC",sans-serif';
-const FMONO = '"JetBrains Mono",ui-monospace,monospace';
+const FZH = "var(--font-sans)";
+const FMONO = "var(--font-mono)";
 const SHADOW_CARD = "0 18px 45px rgba(7,18,37,.06)";
-const AURORA =
-  "radial-gradient(circle at 12% 0%, rgba(10,132,255,.08), transparent 28%)," +
-  "radial-gradient(circle at 90% 10%, rgba(0,169,157,.07), transparent 30%)," +
-  "linear-gradient(180deg,#F8FBFF 0%,#EEF4FB 100%)";
 
 const eyebrow = (mb = 0): React.CSSProperties => ({
   fontFamily: FMONO, fontSize: 12, letterSpacing: ".16em", textTransform: "uppercase", color: C.signal, marginBottom: mb,
 });
-const btnPrimary: React.CSSProperties = { background: C.signal, color: "#fff", borderRadius: 999, fontFamily: FZH, fontWeight: 800, boxShadow: SHADOW_CARD, border: "none" };
-const btnGhost: React.CSSProperties = { background: C.surface, border: `1px solid ${C.line}`, color: C.ink, borderRadius: 999, fontFamily: FZH, fontWeight: 700 };
-const cardStyle: React.CSSProperties = { background: "rgba(255,255,255,.92)", border: `1px solid ${C.line}`, borderRadius: 22, boxShadow: SHADOW_CARD, overflow: "hidden" };
-const thStyle: React.CSSProperties = { fontFamily: FMONO, fontSize: 12, letterSpacing: ".12em", textTransform: "uppercase", color: C.muted };
+const btnPrimary: React.CSSProperties = { borderRadius: 10, background: "var(--primary)", color: "var(--primary-foreground)", fontWeight: 600 };
+const btnGhost: React.CSSProperties = { borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)", fontWeight: 500 };
+const cardStyle: React.CSSProperties = { minWidth: 0, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, boxShadow: "0 3px 14px rgb(7 18 37 / .035)", overflow: "hidden" };
+const thStyle: React.CSSProperties = { fontFamily: FZH, fontSize: 13, fontWeight: 600, letterSpacing: 0, color: "var(--body)", textTransform: "none" };
 const inputStyle: React.CSSProperties = { border: `1px solid ${C.line}`, borderRadius: 14, color: C.ink, width: 148 };
 const numCell: React.CSSProperties = { fontFamily: FMONO, textAlign: "right", color: C.ink };
 
@@ -192,10 +188,13 @@ function BillingPanel({t}: {t: Dict}) {
     <summary style={{cursor: 'pointer', fontWeight: 700}}>公司额度与计费费率</summary>
     {error && <p role="alert">{error}</p>}
     <div style={{display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 12}}>
-      <select value={company} onChange={e => setCompany(e.target.value)} aria-label="公司">
-        <option value="">选择公司</option>
-        {data?.companies.map(c => <option key={c.id} value={c.id}>{c.name}（可用 ¥{(c.balanceMicro / 1e6).toFixed(2)}）</option>)}
-      </select>
+      <Select value={company || "_none"} onValueChange={v => setCompany(v === "_none" ? "" : v)}>
+          <SelectTrigger aria-label="公司"><SelectValue/></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="_none">选择公司</SelectItem>
+            {data?.companies.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}（可用 ¥{(c.balanceMicro / 1e6).toFixed(2)}）</SelectItem>)}
+          </SelectContent>
+        </Select>
       <Input value={amount} onChange={(e: any) => setAmount(e.target.value)} type="number" min="0" step="0.01" placeholder="上账金额（元）" aria-label="上账金额（元）" style={{width: 145}}/>
       <Input value={note} onChange={(e: any) => setNote(e.target.value)} maxLength={500} placeholder="上账备注" aria-label="上账备注" style={{width: 145}}/>
       <Button disabled={busy || !company || !amount} onClick={() => void run('grant')}>手动上账</Button>
@@ -231,7 +230,7 @@ export default function TokenStats() {
 
   const [summary, setSummary] = useState<SummaryResp | null>(null);
   const [detail, setDetail] = useState<DetailResp | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
   const range = useMemo(
@@ -295,15 +294,14 @@ export default function TokenStats() {
   };
 
   return (
-    <div style={{ background: AURORA, minHeight: "100%", padding: "28px 24px", fontFamily: FZH, color: C.body }}>
-      {/* ── 页头 ── */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 20 }}>
-        <div style={{ maxWidth: 760 }}>
-          <div style={eyebrow(6)}>{t.eyebrow}</div>
-          <h1 style={{ fontSize: 28, fontWeight: 800, color: C.ink, margin: "0 0 10px" }}>{t.title}</h1>
-          <p style={{ fontSize: 14, lineHeight: 1.75, color: C.body, margin: 0 }}>{t.lead}</p>
+    <div className="sq-versions sq-fill-page sq-felag fl-usage">
+      <header className="sq-admin-header">
+        <span className="sq-admin-symbol"><BarChart3 size={22} aria-hidden="true"/></span>
+        <div className="sq-admin-heading">
+          <h1>{t.title}</h1>
+          <p>{t.lead}</p>
         </div>
-        <div style={{ display: "flex", gap: 10 }}>
+        <div className="sq-admin-actions flex flex-wrap items-center gap-2">
           <Button style={btnGhost} onClick={() => (tab === "agg" ? loadSummary() : loadDetail())} disabled={loading}>
             <RefreshCw size={15} style={{ marginRight: 6 }} />{t.refresh}
           </Button>
@@ -311,7 +309,8 @@ export default function TokenStats() {
             <FileText size={15} style={{ marginRight: 6 }} />{exporting ? t.exporting : t.export}
           </Button>
         </div>
-      </div>
+      </header>
+
 
       <BillingPanel t={t}/>
       {/* ── 筛选条 ── */}
@@ -396,8 +395,8 @@ export default function TokenStats() {
       </div>
 
       {/* ── 表格 ── */}
-      <div style={cardStyle}>
-        {tab === "agg" ? (
+      <div style={cardStyle} className="sq-fill-card">
+        {loading ? <LoadingState/> : tab === "agg" ? (
           <Table>
             <TableHeader>
               <TableRow>
@@ -485,7 +484,7 @@ export default function TokenStats() {
         )}
 
         {/* 明细分页 */}
-        {tab === "detail" && !!detail?.total && (
+        {!loading && tab === "detail" && !!detail?.total && (
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 20px", borderTop: `1px solid ${C.line}` }}>
             <span style={{ fontFamily: FMONO, fontSize: 12, color: C.muted }}>{t.pageInfo(detail.page, pageCount, detail.total)}</span>
             <div style={{ display: "flex", gap: 8 }}>

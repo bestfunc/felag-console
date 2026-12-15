@@ -1,8 +1,8 @@
-import { useState, useCallback, useEffect } from "react";
-import { Button, Input, Label, Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
+import { useRef, useState, useCallback, useEffect } from "react";
+import { LoadingState, Button, Input, Label, Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Badge, toast,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, useCurrentLanguage } from "@platform/ui";
-import { Upload, RefreshCw, Trash2, Check } from "lucide-react";
+import { Package, Search, Upload, RefreshCw, Trash2, Check } from "lucide-react";
 
 const SLUG = "felag-app-release";
 
@@ -73,14 +73,10 @@ const C = {
   ok: "#1D9E75", ng: "#F43F5E",
   signalTint: "rgba(10,132,255,.08)", okTint: "rgba(29,158,117,.08)", ngTint: "rgba(244,63,94,.08)",
 };
-const FZH = '"Noto Sans SC","PingFang SC",sans-serif';
-const FMONO = '"JetBrains Mono",ui-monospace,monospace';
+const FZH = "var(--font-sans)";
+const FMONO = "var(--font-mono)";
 const SHADOW_CARD = "0 18px 45px rgba(7,18,37,.06)";
 const SHADOW_FEATURED = "0 22px 56px rgba(10,132,255,.10)";
-const AURORA =
-  "radial-gradient(circle at 12% 0%, rgba(10,132,255,.08), transparent 28%)," +
-  "radial-gradient(circle at 90% 10%, rgba(0,169,157,.07), transparent 30%)," +
-  "linear-gradient(180deg,#F8FBFF 0%,#EEF4FB 100%)";
 
 const eyebrow = (mb = 0): React.CSSProperties => ({
   fontFamily: FMONO, fontSize: 12, letterSpacing: ".16em", textTransform: "uppercase", color: C.signal, marginBottom: mb,
@@ -89,11 +85,10 @@ const labelStyle: React.CSSProperties = { ...eyebrow(8), display: "block" };
 const pill = (color: string, bg: string): React.CSSProperties => ({
   color, background: bg, border: `1px solid ${color}55`, fontFamily: FMONO, fontSize: 12, letterSpacing: ".08em", borderRadius: 999,
 });
-const btnPrimary: React.CSSProperties = { background: C.signal, color: "#fff", borderRadius: 999, fontFamily: FZH, fontWeight: 800, boxShadow: SHADOW_CARD, border: "none" };
-const btnGhost: React.CSSProperties = { background: C.surface, border: `1px solid ${C.line}`, color: C.ink, borderRadius: 999, fontFamily: FZH, fontWeight: 700 };
-const btnDanger: React.CSSProperties = { background: C.ng, color: "#fff", borderRadius: 999, fontFamily: FZH, fontWeight: 700, border: "none" };
-const cardStyle: React.CSSProperties = { background: "rgba(255,255,255,.92)", border: `1px solid ${C.line}`, borderRadius: 22, boxShadow: SHADOW_CARD, overflow: "hidden" };
-const thStyle: React.CSSProperties = { fontFamily: FMONO, fontSize: 12, letterSpacing: ".12em", textTransform: "uppercase", color: C.muted };
+const btnPrimary: React.CSSProperties = { borderRadius: 10, background: "var(--primary)", color: "var(--primary-foreground)", fontWeight: 600 };
+const btnGhost: React.CSSProperties = { borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)", fontWeight: 500 };
+const btnDanger: React.CSSProperties = { borderRadius: 10, color: "#be123c", background: "#fff5f6", border: "1px solid #ffe1e6" };
+const thStyle: React.CSSProperties = { fontFamily: FZH, fontSize: 13, fontWeight: 600, letterSpacing: 0, color: "var(--body)", textTransform: "none" };
 const inputStyle: React.CSSProperties = { border: `1px solid ${C.line}`, borderRadius: 14, color: C.ink };
 const dialogStyle: React.CSSProperties = { background: C.surface, border: `1px solid ${C.line}`, borderRadius: 24, boxShadow: SHADOW_FEATURED, fontFamily: FZH, width: "94vw", maxWidth: 560, maxHeight: "88vh", overflowY: "auto" };
 
@@ -162,6 +157,28 @@ type Release = {
 };
 
 // label 是品牌名(Windows/macOS)不译;hint 文案按语言从 t 取(见渲染处 hintExe/hintDmg)。
+function ReleaseNotes({ text }: { text: string }) {
+  const lang = useCurrentLanguage();
+  const ref = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const measure = () => setLong(box.scrollHeight > parseFloat(getComputedStyle(box).lineHeight) * 2 + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [text]);
+  return <>
+    <div ref={ref} className="release-notes" data-clipped={!expanded}>{text || "—"}</div>
+    {long && <Button variant="link" size="sm" className="px-0" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {lang === "en" ? (expanded ? "Collapse" : "Show more") : (expanded ? "收起" : "展开全文")}
+    </Button>}
+  </>;
+}
+
 const PLATFORMS: { key: string; label: string; ext: string }[] = [
   { key: "windows", label: "Windows", ext: ".exe" },
   { key: "darwin", label: "macOS", ext: ".dmg" },
@@ -181,7 +198,8 @@ function extractVersion(name: string): string {
 }
 
 export default function AppReleaseManager() {
-  const t = I18N[useCurrentLanguage()];
+  const lang = useCurrentLanguage();
+  const t = I18N[lang];
   const [releases, setReleases] = useState<Release[]>([]);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [form, setForm] = useState({ version: "", platform: "windows", notes: "" });
@@ -190,11 +208,15 @@ export default function AppReleaseManager() {
   // upload 进度:"reading"=读盘/base64 阶段(不确定进度) | 0-100=上传百分比 | null=空闲
   const [progress, setProgress] = useState<"reading" | number | null>(null);
 
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const matches = (text: string) => text.toLowerCase().includes(query.trim().toLowerCase());
   const refresh = useCallback(async () => {
+    setLoading(true);
     try {
       const r = await callNode<{ releases: Release[] }>("release_list", {}, t);
       setReleases(r.releases);
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e: any) { toast.error(e.message); } finally { setLoading(false); }
   }, [t]);
 
   useEffect(() => { refresh(); }, [refresh]);
@@ -249,32 +271,41 @@ export default function AppReleaseManager() {
   }
 
   return (
-    <div className="px-8 py-6 space-y-5" style={{ background: AURORA, minHeight: "100%", fontFamily: FZH }}>
-      <div className="flex items-end justify-between">
-        <div>
-          <div style={eyebrow(4)}>CLIENT RELEASE MANAGEMENT</div>
-          <h1 style={{ fontFamily: FZH, fontWeight: 800, fontSize: 26, color: C.ink, letterSpacing: "-0.02em" }}>{t.title}</h1>
+    <div className="sq-versions sq-fill-page sq-felag fl-releases space-y-5">
+      <header className="sq-admin-header">
+        <span className="sq-admin-symbol"><Package size={22} aria-hidden="true"/></span>
+        <div className="sq-admin-heading">
+          <h1>{t.title}</h1>
+          <p>{lang === "en" ? "Manage installers and live versions by platform." : "管理各平台的安装包和在线版本。"}</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" style={btnGhost} onClick={refresh}><RefreshCw className="size-4 mr-1" />{t.refresh}</Button>
+        <div className="sq-admin-actions flex flex-wrap items-center gap-2">
+          <Button variant="outline" style={btnGhost} onClick={refresh} disabled={loading}><RefreshCw className="size-4 mr-1" />{t.refresh}</Button>
           <Button style={btnPrimary} onClick={openUpload}><Upload className="size-4 mr-1" />{t.uploadBtn}</Button>
         </div>
+      </header>
+      <div className="flex items-center gap-3 flex-wrap">
+        <label style={{ position:"relative", flex:"1 1 16rem", maxWidth:360, minWidth:0 }}>
+          <Search size={15} style={{position:"absolute", top:"50%", left:12, transform:"translateY(-50%)", color:C.muted}}/>
+          <Input type="search" value={query} onChange={e => setQuery(e.target.value)} style={{ paddingLeft:36, borderRadius:10 }}
+            aria-label={lang === "en" ? "Search" : "搜索版本或更新说明"} placeholder={lang === "en" ? "Search" : "搜索版本或更新说明"}/>
+        </label>
+        <span style={{color:C.muted}}>{releases.filter(r => matches(r.version + " " + (r.notes || ""))).length} / {releases.length}</span>
       </div>
 
-      {PLATFORMS.map((pf) => {
-        const list = releases.filter((r) => r.platform === pf.key);
-        const current = list.find((r) => r.is_current);
+      {loading ? <LoadingState/> : PLATFORMS.map((pf) => {
+        const list = releases.filter((r) => r.platform === pf.key && matches(r.version + " " + (r.notes || "")));
+        const current = releases.find((r) => r.platform === pf.key && r.is_current);
         const hint = pf.key === "windows" ? t.hintExe : t.hintDmg;
         return (
-          <div key={pf.key} className="space-y-2">
-            <div className="flex items-center gap-3">
+          <div key={pf.key} className="release-group">
+            <div className="flex flex-wrap items-center gap-3 p-4">
               <h2 style={{ fontFamily: FZH, fontWeight: 700, fontSize: 18, color: C.ink }}>{pf.label}</h2>
               {current
                 ? <Badge style={pill(C.ok, C.okTint)}>{t.currentOnlineV(current.version)}</Badge>
                 : <Badge style={pill(C.muted, C.surface2)}>{t.noOnline}</Badge>}
               <span style={{ fontFamily: FMONO, fontSize: 12, color: C.muted }}>{hint}</span>
             </div>
-            <div style={cardStyle}>
+            <div>
               <Table>
                 <TableHeader>
                   <TableRow style={{ background: C.surface2 }}>
@@ -283,14 +314,14 @@ export default function AppReleaseManager() {
                     <TableHead style={thStyle}>{t.thSize}</TableHead>
                     <TableHead style={thStyle}>{t.thUploadTime}</TableHead>
                     <TableHead style={thStyle}>{t.thStatus}</TableHead>
-                    <TableHead style={thStyle}></TableHead>
+                    <TableHead style={thStyle}>{lang === "en" ? "Actions" : "操作"}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {list.map((r) => (
                     <TableRow key={r.id}>
                       <TableCell style={{ fontFamily: FMONO, fontSize: 13, color: C.ink, fontWeight: 600 }}>v{r.version}</TableCell>
-                      <TableCell style={{ color: C.body, maxWidth: 280 }}>{r.notes || <span style={{ color: C.muted }}>—</span>}</TableCell>
+                      <TableCell><ReleaseNotes text={r.notes}/></TableCell>
                       <TableCell style={{ fontFamily: FMONO, fontSize: 13, color: C.body }}>{fmtSize(r.size)}</TableCell>
                       <TableCell style={{ fontFamily: FMONO, fontSize: 12, color: C.muted }}>{(r.created_at || "").replace("T", " ").slice(0, 16)}</TableCell>
                       <TableCell>
@@ -301,14 +332,9 @@ export default function AppReleaseManager() {
                       <TableCell>
                         <div className="flex gap-2 justify-end">
                           {!r.is_current && (
-                            <Button size="sm" style={{ ...btnPrimary, boxShadow: "none" }} onClick={() => publish(r)}>
+                            <Button variant="outline" size="sm" style={btnGhost} onClick={() => publish(r)}>
                               <Check className="size-4 mr-1" />{t.publish}
                             </Button>
-                          )}
-                          {r.is_current && (
-                            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: C.ok, fontFamily: FMONO, fontSize: 12 }}>
-                              <Check className="size-4" />{t.online}
-                            </span>
                           )}
                           <Button variant="outline" size="sm" style={r.is_current ? { ...btnGhost, opacity: 0.5 } : btnDanger}
                             disabled={r.is_current} onClick={() => remove(r)}>
@@ -321,7 +347,7 @@ export default function AppReleaseManager() {
                   {list.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={6}>
-                        <div style={{ fontFamily: FMONO, fontSize: 13, color: C.muted, padding: "28px 0", textAlign: "center" }}>{t.noVersionFor(pf.label)}</div>
+                        <div style={{ fontFamily: FMONO, fontSize: 13, color: C.muted, padding: "28px 0", textAlign: "center" }}>{query.trim() ? (lang === "en" ? "No matching records" : "没有匹配的记录") : t.noVersionFor(pf.label)}</div>
                       </TableCell>
                     </TableRow>
                   )}

@@ -1,11 +1,11 @@
 import { useState, useCallback, useEffect } from "react";
-import { Button, Input, Label, Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
+import { LoadingState, Button, Input, Label, Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Badge, toast, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
   useCurrentLanguage } from "@platform/ui";
 // ⚠️ 只用已在本平台真机验证过的图标 —— 平台 plugin-sdk 只 re-export lucide 的一个子集,
 // 白名单外的名字运行时是 undefined,渲染直接 React error #130(Rocket/Boxes/Link2 都不在)。
-import { RefreshCw, Trash2, Plus } from "lucide-react";
+import { Cpu, RefreshCw, Trash2, Plus } from "lucide-react";
 
 const SLUG = "felag-console-model";
 
@@ -115,14 +115,10 @@ const C = {
   ok: "#1D9E75", ng: "#F43F5E", warn: "#B45309",
   okTint: "rgba(29,158,117,.08)", ngTint: "rgba(244,63,94,.08)", warnTint: "#FEF3C7",
 };
-const FZH = '"Noto Sans SC","PingFang SC",sans-serif';
-const FMONO = '"JetBrains Mono",ui-monospace,monospace';
+const FZH = "var(--font-sans)";
+const FMONO = "var(--font-mono)";
 const SHADOW_CARD = "0 18px 45px rgba(7,18,37,.06)";
 const SHADOW_FEATURED = "0 22px 56px rgba(10,132,255,.10)";
-const AURORA =
-  "radial-gradient(circle at 12% 0%, rgba(10,132,255,.08), transparent 28%)," +
-  "radial-gradient(circle at 90% 10%, rgba(0,169,157,.07), transparent 30%)," +
-  "linear-gradient(180deg,#F8FBFF 0%,#EEF4FB 100%)";
 
 const eyebrow = (mb = 0): React.CSSProperties => ({
   fontFamily: FMONO, fontSize: 12, letterSpacing: ".16em", textTransform: "uppercase", color: C.signal, marginBottom: mb,
@@ -131,10 +127,10 @@ const labelStyle: React.CSSProperties = { ...eyebrow(8), display: "block" };
 const pill = (color: string, bg: string): React.CSSProperties => ({
   color, background: bg, border: `1px solid ${color}55`, fontFamily: FMONO, fontSize: 12, letterSpacing: ".08em", borderRadius: 999,
 });
-const btnPrimary: React.CSSProperties = { background: C.signal, color: "#fff", borderRadius: 999, fontFamily: FZH, fontWeight: 800, boxShadow: SHADOW_CARD, border: "none" };
-const btnGhost: React.CSSProperties = { background: C.surface, border: `1px solid ${C.line}`, color: C.ink, borderRadius: 999, fontFamily: FZH, fontWeight: 700 };
-const cardStyle: React.CSSProperties = { background: "rgba(255,255,255,.92)", border: `1px solid ${C.line}`, borderRadius: 22, boxShadow: SHADOW_CARD, overflow: "hidden" };
-const thStyle: React.CSSProperties = { fontFamily: FMONO, fontSize: 12, letterSpacing: ".12em", textTransform: "uppercase", color: C.muted };
+const btnPrimary: React.CSSProperties = { borderRadius: 10, background: "var(--primary)", color: "var(--primary-foreground)", fontWeight: 600 };
+const btnGhost: React.CSSProperties = { borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)", fontWeight: 500 };
+const cardStyle: React.CSSProperties = { minWidth: 0, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, boxShadow: "0 3px 14px rgb(7 18 37 / .035)", overflow: "hidden" };
+const thStyle: React.CSSProperties = { fontFamily: FZH, fontSize: 13, fontWeight: 600, letterSpacing: 0, color: "var(--body)", textTransform: "none" };
 const inputStyle: React.CSSProperties = { border: `1px solid ${C.line}`, borderRadius: 14, color: C.ink };
 const hintStyle: React.CSSProperties = { fontSize: 12, color: C.muted, marginTop: 6, lineHeight: 1.6 };
 const dialogStyle: React.CSSProperties = { background: C.surface, border: `1px solid ${C.line}`, borderRadius: 24, boxShadow: SHADOW_FEATURED, fontFamily: FZH, width: "94vw", maxWidth: 560, maxHeight: "88vh", overflowY: "auto" };
@@ -185,7 +181,7 @@ export default function ModelManager() {
   const t = (I18N as any)[lang === "en" ? "en" : "zh"] as Dict;
 
   const [data, setData] = useState<ListResp | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
   const [connOpen, setConnOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -389,14 +385,14 @@ export default function ModelManager() {
   );
 
   return (
-    <div style={{ background: AURORA, minHeight: "100%", padding: "28px 32px 48px", fontFamily: FZH }}>
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 16, marginBottom: 22 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={eyebrow(6)}>{t.eyebrow}</div>
-          <h2 style={{ fontSize: 26, fontWeight: 900, color: C.ink, letterSpacing: "-.03em", margin: 0 }}>{t.title}</h2>
-          <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.7, margin: "10px 0 0", maxWidth: 760 }}>{t.lead}</p>
+    <div className="sq-versions sq-fill-page sq-felag fl-models">
+      <header className="sq-admin-header">
+        <span className="sq-admin-symbol"><Cpu size={22} aria-hidden="true"/></span>
+        <div className="sq-admin-heading">
+          <h1>{t.title}</h1>
+          <p>{t.lead}</p>
         </div>
-        <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+        <div className="sq-admin-actions flex flex-wrap items-center gap-2">
           <Button style={btnGhost} onClick={load} disabled={loading}>
             <RefreshCw size={15} style={{ marginRight: 6 }} />{t.refresh}
           </Button>
@@ -404,7 +400,8 @@ export default function ModelManager() {
             <Plus size={15} style={{ marginRight: 6 }} />{t.addBtn}
           </Button>
         </div>
-      </div>
+      </header>
+
 
       {/* 连接是自动的:地址三级兜底、令牌由 felag-server 自举写库。
           正常情况下这里只是一行状态;出问题时才给诊断 + 手动兜底入口。 */}
@@ -414,7 +411,7 @@ export default function ModelManager() {
         </div>
       )}
 
-      {data && !data.configured ? (
+      {loading ? <LoadingState/> : data && !data.configured ? (
         <div style={{ ...cardStyle, padding: "44px 28px", textAlign: "center" }}>
           <div style={{ fontSize: 17, fontWeight: 800, color: C.ink, marginBottom: 8 }}>{t.notConfigured}</div>
           <div style={{ fontSize: 13.5, color: C.muted, marginBottom: 18, lineHeight: 1.8, maxWidth: 620, margin: "0 auto 18px" }}>
@@ -443,7 +440,7 @@ export default function ModelManager() {
         <div style={{ marginBottom: 20 }}>
           <div style={eyebrow(4)}>{t.inUseEyebrow}</div>
           <div style={{ fontSize: 13, color: C.muted, marginBottom: 12, lineHeight: 1.7 }}>{t.inUseLead}</div>
-          <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit,minmax(330px,1fr))" }}>
+          <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,330px),1fr))" }}>
             {ROLES.map((role) => {
               const cur = data?.roles?.[role.key] || "";
               const row = models.find((m) => m.modelName === cur);

@@ -1,8 +1,8 @@
 import { useState, useCallback, useEffect } from "react";
-import { Button, Input, Label, Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
+import { LoadingState, Button, Input, Label, Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Badge, toast,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, useCurrentLanguage } from "@platform/ui";
-import { Plus, RefreshCw, Check, X, Trash2 } from "lucide-react";
+import { ChevronDown, Layers, Search, Plus, RefreshCw, Check, X, Trash2 } from "lucide-react";
 
 const SLUG = "felag-console-plugin";
 
@@ -130,14 +130,10 @@ const C = {
   signalTint: "rgba(10,132,255,.08)", okTint: "rgba(29,158,117,.08)", ngTint: "rgba(244,63,94,.08)",
   warnText: "#B45309", warnBg: "#FEF3C7", warnBorder: "#F59E0B",
 };
-const FZH = '"Noto Sans SC","PingFang SC",sans-serif';
-const FMONO = '"JetBrains Mono",ui-monospace,monospace';
+const FZH = "var(--font-sans)";
+const FMONO = "var(--font-mono)";
 const SHADOW_CARD = "0 18px 45px rgba(7,18,37,.06)";
 const SHADOW_FEATURED = "0 22px 56px rgba(10,132,255,.10)";
-const AURORA =
-  "radial-gradient(circle at 12% 0%, rgba(10,132,255,.08), transparent 28%)," +
-  "radial-gradient(circle at 90% 10%, rgba(0,169,157,.07), transparent 30%)," +
-  "linear-gradient(180deg,#F8FBFF 0%,#EEF4FB 100%)";
 
 const eyebrow = (mb = 0): React.CSSProperties => ({
   fontFamily: FMONO, fontSize: 12, letterSpacing: ".16em", textTransform: "uppercase",
@@ -148,24 +144,11 @@ const pill = (color: string, bg: string): React.CSSProperties => ({
   color, background: bg, border: `1px solid ${color}55`, fontFamily: FMONO, fontSize: 12,
   letterSpacing: ".08em", borderRadius: 999,
 });
-const btnPrimary: React.CSSProperties = {
-  background: C.signal, color: "#fff", borderRadius: 999, fontFamily: FZH, fontWeight: 800,
-  boxShadow: SHADOW_CARD, border: "none",
-};
-const btnGhost: React.CSSProperties = {
-  background: C.surface, border: `1px solid ${C.line}`, color: C.ink, borderRadius: 999,
-  fontFamily: FZH, fontWeight: 700,
-};
-const btnDanger: React.CSSProperties = {
-  background: C.ng, color: "#fff", borderRadius: 999, fontFamily: FZH, fontWeight: 700, border: "none",
-};
-const cardStyle: React.CSSProperties = {
-  background: "rgba(255,255,255,.92)", border: `1px solid ${C.line}`, borderRadius: 22,
-  boxShadow: SHADOW_CARD, overflow: "hidden",
-};
-const thStyle: React.CSSProperties = {
-  fontFamily: FMONO, fontSize: 12, letterSpacing: ".12em", textTransform: "uppercase", color: C.muted,
-};
+const btnPrimary: React.CSSProperties = { borderRadius: 10, background: "var(--primary)", color: "var(--primary-foreground)", fontWeight: 600 };
+const btnGhost: React.CSSProperties = { borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)", fontWeight: 500 };
+const btnDanger: React.CSSProperties = { borderRadius: 10, color: "#be123c", background: "#fff5f6", border: "1px solid #ffe1e6" };
+const cardStyle: React.CSSProperties = { minWidth: 0, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, boxShadow: "0 3px 14px rgb(7 18 37 / .035)", overflow: "hidden" };
+const thStyle: React.CSSProperties = { fontFamily: FZH, fontSize: 13, fontWeight: 600, letterSpacing: 0, color: "var(--body)", textTransform: "none" };
 const inputStyle: React.CSSProperties = { border: `1px solid ${C.line}`, borderRadius: 14, color: C.ink };
 const dialogStyle: React.CSSProperties = {
   background: C.surface, border: `1px solid ${C.line}`, borderRadius: 24, boxShadow: SHADOW_FEATURED,
@@ -384,7 +367,11 @@ export default function PluginSourceManager() {
   const [branches, setBranches] = useState<string[]>([]);
   const [discovering, setDiscovering] = useState(false);
 
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const matches = (text: string) => text.toLowerCase().includes(query.trim().toLowerCase());
   const refresh = useCallback(async () => {
+    setLoading(true);
     try {
       const ctx = await callNode<{ manageable_scopes: Scope[] }>("actor_context", {}, t);
       setScopes(ctx.manageable_scopes);
@@ -398,7 +385,7 @@ export default function PluginSourceManager() {
         try { setVision(await callNode<VisionModels>("vision_model_list", {}, t)); }
         catch { setVision({ models: [], current: "", available: false }); }
       }
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e: any) { toast.error(e.message); } finally { setLoading(false); }
   }, [t]);
 
   useEffect(() => { refresh(); }, [refresh]);
@@ -550,36 +537,48 @@ export default function PluginSourceManager() {
     } catch (e: any) { toast.error(e.message); }
   }
 
+  const visibleSources = sources.filter(s => matches([s.plugin, s.display_name, s.git_url, s.branch, s.scope_ref].join(" ")));
+  const visibleOfficial = official.filter(p => matches([p.plugin, p.display_name, p.display_name_en, p.description].join(" ")));
   return (
-    <div className="px-8 py-6 space-y-5" style={{ background: AURORA, minHeight: "100%", fontFamily: FZH }}>
-      <div className="flex items-end justify-between">
-        <div>
-          <div style={eyebrow(4)}>PLUGIN SOURCE GOVERNANCE</div>
-          <h1 style={{ fontFamily: FZH, fontWeight: 800, fontSize: 26, color: C.ink, letterSpacing: "-0.02em" }}>{t.title}</h1>
+    <div className="sq-versions sq-fill-page sq-felag fl-sources space-y-5">
+      <header className="sq-admin-header">
+        <span className="sq-admin-symbol"><Layers size={22} aria-hidden="true"/></span>
+        <div className="sq-admin-heading">
+          <h1>{t.title}</h1>
+          <p>{lang === "en" ? "Manage external sources and official plugins." : "管理第三方源和官方插件的生效范围。"}</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" style={btnGhost} onClick={refresh}><RefreshCw className="size-4 mr-1" />{t.refresh}</Button>
+        <div className="sq-admin-actions flex flex-wrap items-center gap-2">
+          <Button variant="outline" style={btnGhost} onClick={refresh} disabled={loading}><RefreshCw className="size-4 mr-1" />{t.refresh}</Button>
           {tab === "git" && <Button style={btnPrimary} onClick={openCreate}><Plus className="size-4 mr-1" />{t.newSource}</Button>}
         </div>
+      </header>
+      <div className="flex items-center gap-3 flex-wrap">
+        <label style={{ position:"relative", flex:"1 1 16rem", maxWidth:360, minWidth:0 }}>
+          <Search size={15} style={{position:"absolute", top:"50%", left:12, transform:"translateY(-50%)", color:C.muted}}/>
+          <Input type="search" value={query} onChange={e => setQuery(e.target.value)} style={{ paddingLeft:36, borderRadius:10 }}
+            aria-label={lang === "en" ? "Search" : "搜索名称或插件"} placeholder={lang === "en" ? "Search" : "搜索名称或插件"}/>
+        </label>
+        <span style={{color:C.muted}}>{tab === "git" ? visibleSources.length : visibleOfficial.length} / {tab === "git" ? sources.length : official.length}</span>
       </div>
 
       {/* Tab 切换:第三方源 / 官方插件 */}
       <div style={{ display: "flex", gap: 6 }}>
         {(["git", "official"] as const).map((k) => (
-          <button key={k} onClick={() => setTab(k)}
+          <Button variant="ghost" key={k} aria-pressed={tab === k} onClick={() => setTab(k)}
             style={{ fontFamily: FZH, fontWeight: 700, fontSize: 14, padding: "7px 16px", borderRadius: 999,
               cursor: "pointer", border: `1px solid ${tab === k ? C.signal : C.line}`,
               background: tab === k ? C.blueTint : C.surface, color: tab === k ? C.signal : C.body }}>
             {k === "git" ? t.tabGit : t.tabOfficial}
-          </button>
+          </Button>
         ))}
       </div>
 
-      {tab === "official" && (
+      {loading && <LoadingState/>}
+      {!loading && tab === "official" && (
         <div style={cardStyle}>
           {/* 列表 + 展开:收起时一行看完「谁 / 开没开 / 凭据齐没齐」,
               展开后直接勾选生效范围 —— 勾上即启用、取消即停用,没有第二个按钮要按。 */}
-          {official.map((p, idx) => {
+          {visibleOfficial.map((p, idx) => {
             const dn = lang === "en" && p.display_name_en ? p.display_name_en : p.display_name;
             const open = !!expanded[p.key];
             const on = p.enabled_scopes.length > 0;
@@ -587,9 +586,9 @@ export default function PluginSourceManager() {
               <div key={p.key} style={{ borderTop: idx === 0 ? "none" : `1px solid ${C.line}` }}>
                 <div
                   onClick={() => setExpanded((m) => ({ ...m, [p.key]: !m[p.key] }))}
-                  style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 18px", cursor: "pointer" }}
+                  style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "14px 18px", cursor: "pointer" }}
                 >
-                  <span style={{ width: 12, flexShrink: 0, color: C.muted, fontSize: 11 }}>{open ? "▾" : "▸"}</span>
+                  <ChevronDown size={16} style={{ transform: open ? "none" : "rotate(-90deg)" }}/>
                   <span style={{ fontFamily: FZH, fontWeight: 700, fontSize: 15, color: C.ink, flexShrink: 0 }}>{dn}</span>
                   <Badge style={on ? pill(C.ok, C.okTint) : pill(C.muted, C.surface2)}>
                     {on ? `${t.enabledMark} · ${p.enabled_scopes.map(scopeName).join("、")}` : t.statusNotEnabled}
@@ -640,13 +639,13 @@ export default function PluginSourceManager() {
               </div>
             );
           })}
-          {official.length === 0 && (
-            <div style={{ padding: 32, textAlign: "center", fontFamily: FMONO, fontSize: 13, color: C.muted }}>{t.noOfficial}</div>
+          {visibleOfficial.length === 0 && (
+            <div style={{ padding: 32, textAlign: "center", fontFamily: FMONO, fontSize: 13, color: C.muted }}>{query.trim() ? (lang === "en" ? "No matching records" : "没有匹配的记录") : t.noOfficial}</div>
           )}
         </div>
       )}
 
-      {tab === "git" && <div style={cardStyle}>
+      {!loading && tab === "git" && <div className="sq-fill-card" style={cardStyle}>
         <Table>
           <TableHeader>
             <TableRow style={{ background: C.surface2 }}>
@@ -658,7 +657,7 @@ export default function PluginSourceManager() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sources.map((s) => (
+            {visibleSources.map((s) => (
               <TableRow key={s.id}>
                 <TableCell>
                   <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.35 }}>
@@ -708,10 +707,10 @@ export default function PluginSourceManager() {
                 </TableCell>
               </TableRow>
             ))}
-            {sources.length === 0 && (
+            {visibleSources.length === 0 && (
               <TableRow>
                 <TableCell colSpan={5}>
-                  <div style={{ fontFamily: FMONO, fontSize: 13, color: C.muted, padding: "32px 0", textAlign: "center" }}>{t.noSources}</div>
+                  <div style={{ fontFamily: FMONO, fontSize: 13, color: C.muted, padding: "32px 0", textAlign: "center" }}>{query.trim() ? (lang === "en" ? "No matching records" : "没有匹配的记录") : t.noSources}</div>
                 </TableCell>
               </TableRow>
             )}

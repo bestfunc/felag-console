@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { Button, Input, Label, Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
+import { LoadingState, Button, Input, Label, Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Badge, toast,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, useCurrentLanguage } from "@platform/ui";
-import { Plus, RefreshCw, Check, X, Trash2, Upload, FileText, FolderOpen } from "lucide-react";
+import { ListChecks, Search, Plus, RefreshCw, Check, X, Trash2, Upload, FileText, Layers } from "lucide-react";
 
 const SLUG = "felag-console";
 
@@ -93,14 +93,10 @@ const C = {
   signalTint: "rgba(10,132,255,.08)", okTint: "rgba(29,158,117,.08)", ngTint: "rgba(244,63,94,.08)",
   warnText: "#B45309", warnBg: "#FEF3C7", warnBorder: "#F59E0B",
 };
-const FZH = '"Noto Sans SC","PingFang SC",sans-serif';
-const FMONO = '"JetBrains Mono",ui-monospace,monospace';
+const FZH = "var(--font-sans)";
+const FMONO = "var(--font-mono)";
 const SHADOW_CARD = "0 18px 45px rgba(7,18,37,.06)";
 const SHADOW_FEATURED = "0 22px 56px rgba(10,132,255,.10)";
-const AURORA =
-  "radial-gradient(circle at 12% 0%, rgba(10,132,255,.08), transparent 28%)," +
-  "radial-gradient(circle at 90% 10%, rgba(0,169,157,.07), transparent 30%)," +
-  "linear-gradient(180deg,#F8FBFF 0%,#EEF4FB 100%)";
 
 const eyebrow = (mb = 0): React.CSSProperties => ({
   fontFamily: FMONO, fontSize: 12, letterSpacing: ".16em", textTransform: "uppercase",
@@ -111,24 +107,11 @@ const pill = (color: string, bg: string): React.CSSProperties => ({
   color, background: bg, border: `1px solid ${color}55`, fontFamily: FMONO, fontSize: 12,
   letterSpacing: ".08em", borderRadius: 999,
 });
-const btnPrimary: React.CSSProperties = {
-  background: C.signal, color: "#fff", borderRadius: 999, fontFamily: FZH, fontWeight: 800,
-  boxShadow: SHADOW_CARD, border: "none",
-};
-const btnGhost: React.CSSProperties = {
-  background: C.surface, border: `1px solid ${C.line}`, color: C.ink, borderRadius: 999,
-  fontFamily: FZH, fontWeight: 700,
-};
-const btnDanger: React.CSSProperties = {
-  background: C.ng, color: "#fff", borderRadius: 999, fontFamily: FZH, fontWeight: 700, border: "none",
-};
-const cardStyle: React.CSSProperties = {
-  background: "rgba(255,255,255,.92)", border: `1px solid ${C.line}`, borderRadius: 22,
-  boxShadow: SHADOW_CARD, overflow: "hidden",
-};
-const thStyle: React.CSSProperties = {
-  fontFamily: FMONO, fontSize: 12, letterSpacing: ".12em", textTransform: "uppercase", color: C.muted,
-};
+const btnPrimary: React.CSSProperties = { borderRadius: 10, background: "var(--primary)", color: "var(--primary-foreground)", fontWeight: 600 };
+const btnGhost: React.CSSProperties = { borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)", fontWeight: 500 };
+const btnDanger: React.CSSProperties = { borderRadius: 10, color: "#be123c", background: "#fff5f6", border: "1px solid #ffe1e6" };
+const cardStyle: React.CSSProperties = { minWidth: 0, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, boxShadow: "0 3px 14px rgb(7 18 37 / .035)", overflow: "hidden" };
+const thStyle: React.CSSProperties = { fontFamily: FZH, fontSize: 13, fontWeight: 600, letterSpacing: 0, color: "var(--body)", textTransform: "none" };
 const inputStyle: React.CSSProperties = { border: `1px solid ${C.line}`, borderRadius: 14, color: C.ink };
 const dialogStyle: React.CSSProperties = {
   background: C.surface, border: `1px solid ${C.line}`, borderRadius: 24, boxShadow: SHADOW_FEATURED,
@@ -392,7 +375,8 @@ function ScopeCascader({ scopes, value, onChange }: { scopes: Scope[]; value: st
 }
 
 export default function SkillManager() {
-  const t = I18N[useCurrentLanguage()];
+  const lang = useCurrentLanguage();
+  const t = I18N[lang];
   const [skills, setSkills] = useState<Skill[]>([]);
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [detail, setDetail] = useState<{ skill: Skill; versions: Version[] } | null>(null);
@@ -416,7 +400,11 @@ export default function SkillManager() {
   const [rejectReason, setRejectReason] = useState("");
   const [upBusy, setUpBusy] = useState(false);
 
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const matches = (text: string) => text.toLowerCase().includes(query.trim().toLowerCase());
   const refresh = useCallback(async () => {
+    setLoading(true);
     try {
       const ctx = await callNode<{ manageable_scopes: Scope[] }>("actor_context", {}, t);
       setScopes(ctx.manageable_scopes);
@@ -424,7 +412,7 @@ export default function SkillManager() {
       setSkills(r.skills);
       const u = await callNode<{ uploads: UploadRow[] }>("upload_review_list", {}, t);
       setUploads(u.uploads);
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e: any) { toast.error(e.message); } finally { setLoading(false); }
   }, [t]);
 
   useEffect(() => { refresh(); }, [refresh]);
@@ -540,30 +528,40 @@ export default function SkillManager() {
 
   const verStatusText = (s: string) => s === "published" ? t.published : s === "rejected" ? t.rejected : t.pending;
 
+  const visibleSkills = skills.filter(s => matches([s.name, s.scope_ref].join(" ")));
   return (
-    <div className="px-8 py-6 space-y-5" style={{ background: AURORA, minHeight: "100%", fontFamily: FZH }}>
-      <div className="flex items-end justify-between">
-        <div>
-          <div style={eyebrow(4)}>SKILL GOVERNANCE</div>
-          <h1 style={{ fontFamily: FZH, fontWeight: 800, fontSize: 26, color: C.ink, letterSpacing: "-0.02em" }}>{t.title}</h1>
+    <div className="sq-versions sq-fill-page sq-felag fl-skills space-y-5">
+      <header className="sq-admin-header">
+        <span className="sq-admin-symbol"><ListChecks size={22} aria-hidden="true"/></span>
+        <div className="sq-admin-heading">
+          <h1>{t.title}</h1>
+          <p>{lang === "en" ? "Review skill versions and uploaded packages." : "审核技能版本和用户提交的安装包。"}</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" style={btnGhost} onClick={refresh}><RefreshCw className="size-4 mr-1" />{t.refresh}</Button>
+        <div className="sq-admin-actions flex flex-wrap items-center gap-2">
+          <Button variant="outline" style={btnGhost} onClick={refresh} disabled={loading}><RefreshCw className="size-4 mr-1" />{t.refresh}</Button>
           <Button style={btnPrimary} onClick={openCreate}><Plus className="size-4 mr-1" />{t.newSkill}</Button>
         </div>
+      </header>
+      <div className="flex items-center gap-3 flex-wrap">
+        <label style={{ position:"relative", flex:"1 1 16rem", maxWidth:360, minWidth:0 }}>
+          <Search size={15} style={{position:"absolute", top:"50%", left:12, transform:"translateY(-50%)", color:C.muted}}/>
+          <Input type="search" value={query} onChange={e => setQuery(e.target.value)} style={{ paddingLeft:36, borderRadius:10 }}
+            aria-label={lang === "en" ? "Search" : "搜索技能名称"} placeholder={lang === "en" ? "Search" : "搜索技能名称"}/>
+        </label>
+        <span style={{color:C.muted}}>{visibleSkills.length} / {skills.length}</span>
       </div>
 
-      <div style={cardStyle}>
+      {loading ? <LoadingState/> : <div className="sq-fill-card" style={cardStyle}>
         <Table>
           <TableHeader>
             <TableRow style={{ background: C.surface2 }}>
               <TableHead style={thStyle}>{t.thName}</TableHead><TableHead style={thStyle}>{t.thScope}</TableHead>
               <TableHead style={thStyle}>{t.thStatus}</TableHead><TableHead style={thStyle}>{t.pending}</TableHead>
-              <TableHead style={thStyle}></TableHead>
+              <TableHead style={thStyle}>{lang === "en" ? "Actions" : "操作"}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {skills.map((s) => (
+            {visibleSkills.map((s) => (
               <TableRow key={s.id}>
                 <TableCell style={{ fontWeight: 500, color: C.ink }}>{s.name}</TableCell>
                 <TableCell><Badge style={pill(C.signal, C.signalTint)}>{scopeName(s.scope_ref)}</Badge></TableCell>
@@ -585,16 +583,16 @@ export default function SkillManager() {
                 </TableCell>
               </TableRow>
             ))}
-            {skills.length === 0 && (
+            {visibleSkills.length === 0 && (
               <TableRow>
                 <TableCell colSpan={5}>
-                  <div style={{ fontFamily: FMONO, fontSize: 13, color: C.muted, padding: "32px 0", textAlign: "center" }}>{t.noSkills}</div>
+                  <div style={{ fontFamily: FMONO, fontSize: 13, color: C.muted, padding: "32px 0", textAlign: "center" }}>{query.trim() ? (lang === "en" ? "No matching records" : "没有匹配的记录") : t.noSkills}</div>
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
-      </div>
+      </div>}
 
       {/* 待审上传：用户从 client 提交的私有 skill，管理员审核后选作用域发布 */}
       <div>
@@ -605,7 +603,7 @@ export default function SkillManager() {
               <TableRow style={{ background: C.surface2 }}>
                 <TableHead style={thStyle}>{t.thName}</TableHead><TableHead style={thStyle}>{t.fldVersion}</TableHead>
                 <TableHead style={thStyle}>{t.colOwner}</TableHead><TableHead style={thStyle}>{t.timeLabel}</TableHead>
-                <TableHead style={thStyle}></TableHead>
+                <TableHead style={thStyle}>{lang === "en" ? "Actions" : "操作"}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -624,7 +622,7 @@ export default function SkillManager() {
                   </TableCell>
                 </TableRow>
               ))}
-              {uploads.length === 0 && (
+              {!loading && uploads.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={5}>
                     <div style={{ fontFamily: FMONO, fontSize: 13, color: C.muted, padding: "24px 0", textAlign: "center" }}>{t.uploadsEmpty}</div>
@@ -648,7 +646,7 @@ export default function SkillManager() {
           </DialogHeader>
 
           {upFiles === null ? (
-            <div style={{ fontFamily: FMONO, fontSize: 13, color: C.muted, padding: "40px 0", textAlign: "center" }}>{t.loading}</div>
+            <LoadingState label={t.loading}/>
           ) : (
             <div className="flex gap-3" style={{ height: "40vh", minHeight: 200, minWidth: 0, width: "100%", overflow: "hidden" }}>
               <div style={{ width: 200, flexShrink: 0, border: `1px solid ${C.line}`, borderRadius: 14, background: C.surface, overflowY: "auto" }}>
@@ -740,7 +738,7 @@ export default function SkillManager() {
                     {picked.map((p) => (
                       <div key={p.rel} className="flex items-center justify-between" style={{ padding: "5px 12px", fontSize: 13, color: C.body }}>
                         <span className="flex items-center gap-1.5" style={{ minWidth: 0 }}>
-                          {p.rel.includes("/") ? <FolderOpen className="size-3.5 shrink-0" style={{ color: C.muted }} /> : <FileText className="size-3.5 shrink-0" style={{ color: C.muted }} />}
+                          {p.rel.includes("/") ? <Layers className="size-3.5 shrink-0" style={{ color: C.muted }} /> : <FileText className="size-3.5 shrink-0" style={{ color: C.muted }} />}
                           <span style={{ fontFamily: FMONO, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.rel}</span>
                         </span>
                         <button onClick={() => setPicked((prev) => prev.filter((x) => x.rel !== p.rel))}
@@ -801,7 +799,7 @@ export default function SkillManager() {
 
           {/* 文件列表（左，支持多文件）+ 内容（右，.md 可美化/源码切换）*/}
           {verFiles === null ? (
-            <div style={{ fontFamily: FMONO, fontSize: 13, color: C.muted, padding: "40px 0", textAlign: "center" }}>{t.loading}</div>
+            <LoadingState label={t.loading}/>
           ) : (
             <div className="flex gap-3" style={{ height: "52vh", minHeight: 260, minWidth: 0, width: "100%", overflow: "hidden" }}>
               <div style={{ width: 220, flexShrink: 0, border: `1px solid ${C.line}`, borderRadius: 14, background: C.surface, overflowY: "auto" }}>
