@@ -1,0 +1,36 @@
+{
+  "name": "bestfunc-crm",
+  "version": "0.1.1",
+  "description": "通过浏览器登录 BestFunc CRM，按该账号的业务权限查询、维护单据和调用业务方法。",
+  "mcpServers": {
+    "crm": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/crm.mjs",
+        "serve"
+      ],
+      "env": {
+        "FELAG_CRM_AUTH_DIR": "${FEISHU_AUTH_DIR}",
+        "FELAG_SERVER_BASE": "${FELAG_SERVER_BASE}"
+      }
+    }
+  },
+  "connectorLogin": {
+    "crm": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/crm.mjs",
+        "login"
+      ],
+      "env": {
+        "FELAG_CRM_AUTH_DIR": "${FEISHU_AUTH_DIR}",
+        "FELAG_SERVER_BASE": "${FELAG_SERVER_BASE}"
+      },
+      "loggedInProbe": [
+        "${CLAUDE_PLUGIN_ROOT}/crm.mjs",
+        "status"
+      ]
+    }
+  }
+}

@@ -47,6 +47,18 @@ OFFICIAL_PLUGINS = [
         # 与「模型与密钥」页的「图片识别」同一个值,不是第二个真相源)。
         "config_ui": "vision_model",
     },
+    {
+        "key": "bestfunc-crm",
+        "plugin": "bestfunc-crm",
+        "git_url": "https://github.com/bestfunc/felag-console.git",
+        "branch": "main",
+        "display_name": "CRM 客户管理",
+        "display_name_en": "BestFunc CRM",
+        "description": "浏览器登录 crm.bestfunc.com，按本人 CRM 权限查询、增删改单据及调用业务方法。无需配置共享密钥。",
+        "cred_keys": [],
+        "secret_keys": [],
+        "config_ui": "none",
+    },
 ]
 
 _BY_KEY = {p["key"]: p for p in OFFICIAL_PLUGINS}
