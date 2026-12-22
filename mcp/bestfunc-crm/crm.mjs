@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { request } from 'node:https';
 import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync, renameSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -55,10 +55,12 @@ function post(path, body, bearer) {
 // 旧客户端的插件缓存目录按插件划分。再按 FELAG 登录站点和账号分开，换号时拒绝旧进程继续调用。
 export function credentialPath() {
   const dir = process.env.FELAG_CRM_AUTH_DIR;
-  if (!dir || process.platform !== 'win32') throw new CRMError('请从 Windows 版 FELAG 启动 CRM。');
+  if (!dir) throw new CRMError('未找到登录目录，请从 FELAG 连接器启动 CRM。');
   const { server, username } = JSON.parse(readFileSync(join(dir, '../../login.json'), 'utf8'));
   if (!server || !username || server !== process.env.FELAG_SERVER_BASE) throw new CRMError(relogin);
-  return join(dir, hash(JSON.stringify([server, username])) + '.dpapi');
+  const account = hash(JSON.stringify([server, username]));
+  // 保留已有 Windows 凭据名。其他系统仅用此路径定位刷新锁。
+  return join(dir, account + (process.platform === 'win32' ? '.dpapi' : '.keyring'));
 }
 
 // DPAPI 绑定当前 Windows 用户。凭据只经匿名管道传递，落盘前先加密。
@@ -74,25 +76,62 @@ function dpapi(operation, bytes) {
   return Buffer.from(p.stdout, 'base64');
 }
 
+// macOS 钥匙串和 Secret Service 直接持有凭据。仅通过标准输入写入，不放进参数、日志或明文文件。
+function keyring(file, value) {
+  const service = 'com.bestfunc.felag.crm';
+  const account = 'felag-' + basename(file, '.keyring');
+  const write = value !== undefined;
+  const mac = process.platform === 'darwin';
+  const command = mac ? '/usr/bin/security' : 'secret-tool';
+  let args, input;
+  if (mac) {
+    // 交互命令只使用固定标识、账号摘要和单行 base64，避免解释用户输入。
+    args = write ? ['-i'] : ['find-generic-password', '-s', service, '-a', account, '-w'];
+    if (write) input = 'add-generic-password -U -s ' + service + ' -a ' + account + ' -w ' + value + '\n';
+  } else {
+    args = [...(write ? ['store', '--label=FELAG CRM'] : ['lookup']), 'service', service, 'account', account];
+    input = value;
+  }
+  const result = spawnSync(command, args, { input, encoding: 'utf8', timeout: 5500 });
+  if (result.status !== 0) {
+    if (result.error?.code === 'ENOENT') throw new CRMError('无法使用系统凭据服务，请检查钥匙串或安装 libsecret 的 secret-tool。');
+    if (!write && result.status === (mac ? 44 : 1)) throw new CRMError(relogin);
+    throw new CRMError('无法访问系统凭据服务，请解锁登录钥匙串后重试。');
+  }
+  return result.stdout.trim();
+}
+
 let cached;
 function load(file) {
   if (credentialPath() !== file) throw new CRMError(relogin);
-  const encrypted = readFileSync(file);
-  if (!cached?.encrypted.equals(encrypted))
-    cached = { encrypted, token: JSON.parse(dpapi('Unprotect', encrypted).toString()) };
+  const windowsStore = process.platform === 'win32';
+  const raw = windowsStore ? readFileSync(file).toString('base64') : keyring(file);
+  if (cached?.file !== file || cached.raw !== raw) {
+    const token = windowsStore ? dpapi('Unprotect', Buffer.from(raw, 'base64')).toString()
+      : Buffer.from(raw, 'base64').toString();
+    cached = { file, raw, token: JSON.parse(token) };
+  }
   return cached.token;
 }
 
 export function save(file, token) {
   if (credentialPath() !== file) throw new CRMError(relogin);
-  const encrypted = dpapi('Protect', Buffer.from(JSON.stringify(token)));
-  mkdirSync(process.env.FELAG_CRM_AUTH_DIR, { recursive: true });
-  const tmp = file + '.' + randomUUID();
-  try {
-    writeFileSync(tmp, encrypted, { flag: 'wx' });
-    renameSync(tmp, file);
-  } finally { rmSync(tmp, { force: true }); }
-  cached = { encrypted, token };
+  const data = Buffer.from(JSON.stringify(token));
+  mkdirSync(process.env.FELAG_CRM_AUTH_DIR, { recursive: true, mode: 0o700 });
+  if (process.platform === 'win32') {
+    const encrypted = dpapi('Protect', data);
+    const tmp = file + '.' + randomUUID();
+    try {
+      writeFileSync(tmp, encrypted, { flag: 'wx' });
+      renameSync(tmp, file);
+    } finally { rmSync(tmp, { force: true }); }
+    cached = { file, raw: encrypted.toString('base64'), token };
+  } else {
+    const raw = data.toString('base64');
+    keyring(file, raw);
+    if (keyring(file) !== raw) throw new CRMError('CRM 授权未保存，请检查系统凭据服务。');
+    cached = { file, raw, token };
+  }
 }
 
 async function exchange(client_id, params) {
@@ -128,11 +167,18 @@ export async function access(file) {
   throw new CRMError(relogin);
 }
 
-function openBrowser(url) {
-  const child = spawn(join(windows, 'rundll32.exe'), ['url.dll,FileProtocolHandler', url],
-    { windowsHide: true, stdio: 'ignore' });
-  child.unref();
-  return once(child, 'spawn');
+async function openBrowser(url) {
+  const win = process.platform === 'win32';
+  const command = win ? join(windows, 'rundll32.exe') : process.platform === 'darwin' ? '/usr/bin/open' : 'xdg-open';
+  const args = win ? ['url.dll,FileProtocolHandler', url] : [url];
+  try {
+    const child = spawn(command, args, { windowsHide: true, stdio: 'ignore' });
+    child.unref();
+    if (win) await once(child, 'spawn');
+    else if ((await once(child, 'exit'))[0] !== 0) throw new Error();
+  } catch {
+    throw new CRMError('无法打开 CRM 授权页，请检查系统默认浏览器。');
+  }
 }
 
 export async function login(open = openBrowser) {

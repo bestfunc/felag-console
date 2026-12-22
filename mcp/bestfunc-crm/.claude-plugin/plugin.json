@@ -1,6 +1,6 @@
 {
   "name": "bestfunc-crm",
-  "version": "0.1.1",
+  "version": "0.2.2",
   "description": "通过浏览器登录 BestFunc CRM，按该账号的业务权限查询、维护单据和调用业务方法。",
   "mcpServers": {
     "crm": {
